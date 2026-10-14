@@ -8,9 +8,17 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import threading
 from pathlib import Path
+
+# Windows GUI / PyInstaller --noconsole kipinde sys.stdout/stderr None gelebilir;
+# uvicorn isatty denetiminde patlamasın:
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 import uvicorn
 
@@ -25,7 +33,7 @@ def _sunucu_baslat(rpc: Aria2RPC) -> int:
 
     def _calistir() -> None:
         try:
-            uvicorn.run(uygulama, host="127.0.0.1", port=port, log_level="warning")
+            uvicorn.run(uygulama, host="127.0.0.1", port=port, log_level="warning", log_config=None)
         except Exception:
             # GUI exe'de konsol yok; sessiz ölüm yerine kalıcı iz bırak
             import tempfile
@@ -47,7 +55,13 @@ def _tek_ornek_kilit():
     from PyQt6.QtCore import QSharedMemory
     kilit = QSharedMemory("ai-dl-bridge-kilit")
     if not kilit.create(1):
-        return None
+        # Önceki çökmeden kalan hayalet segmenti temizle
+        if kilit.attach():
+            kilit.detach()
+            if not kilit.create(1):
+                return None
+        else:
+            return None
     return kilit  # main() yaşamı boyunca tutulmalı
 
 

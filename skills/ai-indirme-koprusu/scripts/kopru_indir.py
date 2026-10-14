@@ -25,10 +25,16 @@ ARIA2_PORT = 6800
 
 
 def _proje_koku() -> Path | None:
-    """Proje kökünü run.py/bridge işaretleriyle yukarı doğru arar."""
+    """Proje kökünü run.py/bridge işaretleriyle yukarı doğru veya bilinen vault konumlarında arar."""
     for aday in [Path(__file__).resolve()] + list(Path(__file__).resolve().parents):
         if (aday / "run.py").exists() and (aday / "bridge").is_dir():
             return aday
+    for bilinen in [
+        Path(r"d:\Second_Brain\🏰 300-Projects\AI-Indirme-Koprusu"),
+        Path(r"d:\Second_Brain\300-Projects\AI-Indirme-Koprusu")
+    ]:
+        if (bilinen / "run.py").exists() and (bilinen / "bridge").is_dir():
+            return bilinen
     return None
 
 
