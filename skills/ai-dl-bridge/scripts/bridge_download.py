@@ -20,14 +20,27 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+# Project path has emoji; cp1254/cp1252 consoles crash on print without this.
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 START_PORT, PORT_ATTEMPTS = 8765, 20
 ARIA2_PORT = 6800
 
 
 def _project_root() -> Path | None:
-    """Finds project root by locating run.py/bridge upwards."""
-    for candidate in [Path(__file__).resolve()] + list(Path(__file__).resolve().parents):
-        if (candidate / "run.py").exists() and (candidate / "bridge").is_dir():
+    """Finds project root: AI_DL_BRIDGE_ROOT env var, then run.py/bridge upwards, then known vault paths."""
+    here = Path(__file__).resolve()
+    env = os.environ.get("AI_DL_BRIDGE_ROOT")
+    candidates = ([Path(env)] if env else []) + [here] + list(here.parents) + [
+        Path(r"D:\Second_Brain\🏰 300-Projects\AI-Indirme-Koprusu"),
+        Path(r"D:\Second_Brain\300-Projects\AI-Indirme-Koprusu"),
+    ]
+    for candidate in candidates:
+        if (candidate / "run.py").is_file() and (candidate / "bridge").is_dir():
             return candidate
     return None
 
@@ -83,6 +96,7 @@ def find_port() -> int | None:
     """Finds responsive bridge server between 8765-8784."""
     for p in range(START_PORT, START_PORT + PORT_ATTEMPTS):
         with socket.socket() as s:
+            s.settimeout(0.3)  # Windows retries refused localhost connects for ~2s otherwise
             if s.connect_ex(("127.0.0.1", p)) != 0:
                 continue
         if _is_bridge_server(p):
@@ -96,19 +110,22 @@ def ensure_server() -> int:
     if port:
         return port
 
+    # Source first: dist exe can lag behind run.py (old builds reject --tray and may not bind a port).
+    root = _project_root()
     exe = _find_exe()
-    if exe and exe.exists():
+    if root:
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         subprocess.Popen(
-            ["cmd", "/c", "start", "", "/min", str(exe), "--tray"],
+            [sys.executable, str(root / "run.py"), "--tray"], cwd=root,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=flags, close_fds=True)
+    elif exe:
+        # --gizli is accepted by both old and new builds; --tray only by new ones.
+        subprocess.Popen(
+            ["cmd", "/c", "start", "", "/min", str(exe), "--gizli"],
             close_fds=True)
     else:
-        root = _project_root()
-        if root and (root / "run.py").is_file():
-            subprocess.Popen(
-                [sys.executable, str(root / "run.py"), "--tray"],
-                close_fds=True)
-        else:
-            sys.exit("ERROR: ai-dl-bridge.exe or run.py not found — build or set up the environment first.")
+        sys.exit("ERROR: ai-dl-bridge.exe or run.py not found — set AI_DL_BRIDGE_ROOT to the project folder.")
 
     for _ in range(30):
         time.sleep(1)

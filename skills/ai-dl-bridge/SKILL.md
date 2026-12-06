@@ -16,7 +16,7 @@ Mandatory policy: **All AI-driven downloads must route through this bridge.** Th
    ```
 
 2. Wait until `--wait` returns `DONE: <path> (<size> bytes)`. Report the final saved file path to the user.
-3. If the bridge server is not already running, the script automatically launches the executable minimized to the system tray (`--tray`).
+3. If the bridge server is not already running, the script starts it in the tray: `run.py --tray` from the project source (found via `AI_DL_BRIDGE_ROOT`, the skill's parent folders, or the known vault path), otherwise `ai-dl-bridge.exe --gizli`.
 
 ## Command Parameters
 
